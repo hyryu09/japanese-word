@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘의 일본어 한마디</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+       background:#f6f1e7;color:#2b2b2b;font-family:system-ui,"Noto Sans KR","Noto Sans JP",sans-serif}
+  .card{width:min(90vw,380px);padding:32px 24px;text-align:center;background:#fff;border-radius:20px;
+        box-shadow:0 6px 24px rgba(0,0,0,.08)}
+  h1{margin:0 0 6px;font-size:20px}
+  .sub{font-size:13px;color:#888;margin-bottom:20px}
+  .kanji{font-size:56px;font-weight:700;margin:12px 0}
+  .hidden{visibility:hidden}
+  .reading{font-size:24px;color:#c8402a;min-height:32px}
+  .romaji{font-size:14px;color:#888;min-height:20px}
+  .meaning{font-size:20px;margin-top:10px;min-height:28px}
+  .hanja{margin-top:14px;font-size:14px;background:#fff3d6;border-radius:8px;padding:8px}
+  .row{display:flex;gap:8px;justify-content:center;margin-top:20px;flex-wrap:wrap}
+  button{padding:12px 18px;font-size:15px;border:0;border-radius:10px;cursor:pointer;font-weight:700}
+  #show{background:#2b2b2b;color:#fff}
+  #next{background:#e6dcc3}
+  label{display:block;margin-top:16px;font-size:14px;color:#555}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🇯🇵 오늘의 일본어 한마디</h1>
+  <div class="sub">한자를 보고 읽는 법을 먼저 떠올려 보세요</div>
+  <div id="kanji" class="kanji">…</div>
+  <div id="reading" class="reading"></div>
+  <div id="romaji" class="romaji"></div>
+  <div id="meaning" class="meaning"></div>
+  <div id="hanja"></div>
+  <div class="row">
+    <button id="show">정답 보기</button>
+    <button id="next">다음 단어</button>
+  </div>
+  <label><input type="checkbox" id="sino"> 한국 한자어와 비슷한 단어만 보기</label>
+</div>
+<script>
+  let word = null;
+  async function load(){
+    const sino = document.getElementById("sino").checked;
+    const url = sino ? "/api/word?type=sino" : "/api/word";
+    try{
+      const res = await fetch(url);
+      word = await res.json();
+      document.getElementById("kanji").textContent = word.kanji;
+      ["reading","romaji","meaning","hanja"].forEach(id=>document.getElementById(id).textContent="");
+      document.getElementById("hanja").className="";
+    }catch(e){
+      document.getElementById("kanji").textContent="불러오지 못했어요";
+    }
+  }
+  function show(){
+    if(!word) return;
+    document.getElementById("reading").textContent = word.reading;
+    document.getElementById("romaji").textContent = word.romaji;
+    document.getElementById("meaning").textContent = word.meaning;
+    if(word.hanja){
+      const h = document.getElementById("hanja");
+      h.className="hanja";
+      h.textContent = "한국 한자음: " + word.hanja + " → 소리가 비슷해요!";
+    }
+  }
+  document.getElementById("show").onclick = show;
+  document.getElementById("next").onclick = load;
+  document.getElementById("sino").onchange = load;
+  load();
+</script>
+</body>
+</html>
