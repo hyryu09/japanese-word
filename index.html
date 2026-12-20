@@ -5,70 +5,200 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>오늘의 일본어 한마디</title>
 <style>
-  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;
        background:#f6f1e7;color:#2b2b2b;font-family:system-ui,"Noto Sans KR","Noto Sans JP",sans-serif}
-  .card{width:min(90vw,380px);padding:32px 24px;text-align:center;background:#fff;border-radius:20px;
-        box-shadow:0 6px 24px rgba(0,0,0,.08)}
-  h1{margin:0 0 6px;font-size:20px}
-  .sub{font-size:13px;color:#888;margin-bottom:20px}
-  .kanji{font-size:56px;font-weight:700;margin:12px 0}
-  .hidden{visibility:hidden}
+  .card{width:min(100%,400px);padding:24px 20px;background:#fff;border-radius:20px;box-shadow:0 6px 24px rgba(0,0,0,.08)}
+  h1{margin:0 0 12px;font-size:20px;text-align:center}
+  .tabs{display:flex;gap:6px;margin-bottom:12px}
+  .tabs button{flex:1;padding:10px 0;font-size:14px;border:0;border-radius:10px;background:#efe8d6;cursor:pointer;font-weight:700;color:#2b2b2b}
+  .tabs button.on{background:#2b2b2b;color:#fff}
+  .opts{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:13px;color:#555;margin-bottom:8px}
+  select{padding:6px 8px;border-radius:8px;border:1px solid #ccc;font-size:13px}
+  .stage{text-align:center;min-height:210px}
+  .kanji{font-size:52px;font-weight:700;margin:10px 0}
   .reading{font-size:24px;color:#c8402a;min-height:32px}
   .romaji{font-size:14px;color:#888;min-height:20px}
-  .meaning{font-size:20px;margin-top:10px;min-height:28px}
-  .hanja{margin-top:14px;font-size:14px;background:#fff3d6;border-radius:8px;padding:8px}
-  .row{display:flex;gap:8px;justify-content:center;margin-top:20px;flex-wrap:wrap}
-  button{padding:12px 18px;font-size:15px;border:0;border-radius:10px;cursor:pointer;font-weight:700}
-  #show{background:#2b2b2b;color:#fff}
-  #next{background:#e6dcc3}
-  label{display:block;margin-top:16px;font-size:14px;color:#555}
+  .meaning{font-size:20px;margin-top:8px;min-height:28px}
+  .note{margin-top:10px;font-size:13px;background:#fff3d6;border-radius:8px;padding:8px;text-align:left}
+  .row{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+  button.main{padding:11px 16px;font-size:15px;border:0;border-radius:10px;cursor:pointer;font-weight:700}
+  .dark{background:#2b2b2b;color:#fff}.light{background:#e6dcc3;color:#2b2b2b}.save{background:#ffd9d0;color:#2b2b2b}
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .choices button{padding:14px 6px;font-size:18px;border:2px solid #e6dcc3;border-radius:10px;background:#fff;cursor:pointer;color:#2b2b2b}
+  .choices button.ok{background:#d9f2dc;border-color:#4caf50}
+  .choices button.bad{background:#fde0dc;border-color:#d4472f}
+  .score{text-align:center;font-size:14px;color:#555;margin-top:8px}
+  .list{max-height:300px;overflow:auto}
+  .item{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #eee}
+  .item .k{font-size:24px;font-weight:700;min-width:70px}
+  .item .t{flex:1;font-size:14px;text-align:left}
+  .item .t b{color:#c8402a;font-weight:600}
+  .item button{border:0;background:#eee;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12px;color:#2b2b2b}
+  .empty{padding:40px 0;color:#888;font-size:14px;text-align:center}
 </style>
 </head>
 <body>
 <div class="card">
   <h1>🇯🇵 오늘의 일본어 한마디</h1>
-  <div class="sub">한자를 보고 읽는 법을 먼저 떠올려 보세요</div>
-  <div id="kanji" class="kanji">…</div>
-  <div id="reading" class="reading"></div>
-  <div id="romaji" class="romaji"></div>
-  <div id="meaning" class="meaning"></div>
-  <div id="hanja"></div>
-  <div class="row">
-    <button id="show">정답 보기</button>
-    <button id="next">다음 단어</button>
+  <div class="tabs">
+    <button id="t-card" class="on">카드</button>
+    <button id="t-quiz">퀴즈</button>
+    <button id="t-review">복습 <span id="cnt">0</span></button>
   </div>
-  <label><input type="checkbox" id="sino"> 한국 한자어와 비슷한 단어만 보기</label>
+  <div class="opts" id="opts">
+    <label>레벨
+      <select id="level">
+        <option value="">전체</option>
+        <option value="1">1 기초</option>
+        <option value="2">2 중급</option>
+        <option value="3">3 함정 단어</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="sino"> 한국 한자어와 비슷한 단어만</label>
+  </div>
+  <div class="stage" id="stage"></div>
+  <div class="score" id="score"></div>
 </div>
+
 <script>
-  let word = null;
-  async function load(){
-    const sino = document.getElementById("sino").checked;
-    const url = sino ? "/api/word?type=sino" : "/api/word";
+  const $ = id => document.getElementById(id);
+  const KEY = "jp-unknown-words";
+  let mode = "card", word = null, score = 0, total = 0, streak = 0, answered = false;
+
+  // 모르는 단어 저장 (브라우저에만 저장)
+  function loadSaved(){ try{ return JSON.parse(localStorage.getItem(KEY)||"[]"); }catch(e){ return []; } }
+  function storeSaved(list){ try{ localStorage.setItem(KEY, JSON.stringify(list)); }catch(e){} refreshCount(); }
+  function addSaved(w){
+    const list = loadSaved();
+    if(!list.some(x=>x.kanji===w.kanji)){ list.push(w); storeSaved(list); }
+  }
+  function removeSaved(kanji){ storeSaved(loadSaved().filter(x=>x.kanji!==kanji)); renderReview(); }
+  function refreshCount(){ $("cnt").textContent = loadSaved().length; }
+
+  function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!==undefined) e.textContent=text; return e; }
+
+  function apiUrl(quiz){
+    const p = [];
+    if($("level").value) p.push("level="+$("level").value);
+    if($("sino").checked) p.push("type=sino");
+    if(quiz) p.push("quiz=1");
+    return "/api/word" + (p.length ? "?"+p.join("&") : "");
+  }
+
+  async function fetchWord(quiz){
+    const res = await fetch(apiUrl(quiz));
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    return res.json();
+  }
+
+  function setMode(m){
+    mode = m;
+    ["card","quiz","review"].forEach(x=>$("t-"+x).classList.toggle("on", x===m));
+    $("opts").style.display = m==="review" ? "none" : "flex";
+    $("score").textContent = "";
+    if(m==="card") loadCard();
+    else if(m==="quiz") loadQuiz();
+    else renderReview();
+  }
+
+  // ── 카드 모드 ──
+  async function loadCard(){
+    const s = $("stage"); s.textContent = "불러오는 중...";
     try{
-      const res = await fetch(url);
-      word = await res.json();
-      document.getElementById("kanji").textContent = word.kanji;
-      ["reading","romaji","meaning","hanja"].forEach(id=>document.getElementById(id).textContent="");
-      document.getElementById("hanja").className="";
-    }catch(e){
-      document.getElementById("kanji").textContent="불러오지 못했어요";
-    }
+      word = await fetchWord(false);
+      renderCard(false);
+    }catch(e){ s.textContent = "불러오지 못했어요 ("+e.message+")"; }
   }
-  function show(){
-    if(!word) return;
-    document.getElementById("reading").textContent = word.reading;
-    document.getElementById("romaji").textContent = word.romaji;
-    document.getElementById("meaning").textContent = word.meaning;
-    if(word.hanja){
-      const h = document.getElementById("hanja");
-      h.className="hanja";
-      h.textContent = "한국 한자음: " + word.hanja + " → 소리가 비슷해요!";
+  function renderCard(revealed){
+    const s = $("stage"); s.textContent = "";
+    s.appendChild(el("div","kanji",word.kanji));
+    if(revealed){
+      s.appendChild(el("div","reading",word.reading));
+      s.appendChild(el("div","romaji",word.romaji));
+      s.appendChild(el("div","meaning",word.meaning));
+      if(word.hanja) s.appendChild(el("div","note","한국 한자음: "+word.hanja+" → 소리가 비슷해요!"));
+      if(word.tip) s.appendChild(el("div","note","💡 "+word.tip));
     }
+    const row = el("div","row");
+    const a = el("button","main dark", revealed ? "정답 숨기기" : "정답 보기");
+    a.onclick = ()=>renderCard(!revealed);
+    const b = el("button","main save","모르겠어요 (저장)");
+    b.onclick = ()=>{ addSaved(word); b.textContent="저장됨 ✓"; };
+    const c = el("button","main light","다음 단어");
+    c.onclick = loadCard;
+    row.append(a,b,c); s.appendChild(row);
   }
-  document.getElementById("show").onclick = show;
-  document.getElementById("next").onclick = load;
-  document.getElementById("sino").onchange = load;
-  load();
+
+  // ── 퀴즈 모드 ──
+  async function loadQuiz(){
+    const s = $("stage"); s.textContent = "불러오는 중..."; answered = false;
+    try{
+      word = await fetchWord(true);
+      renderQuiz();
+    }catch(e){ s.textContent = "불러오지 못했어요 ("+e.message+")"; }
+  }
+  function renderQuiz(){
+    const s = $("stage"); s.textContent = "";
+    s.appendChild(el("div","kanji",word.kanji));
+    s.appendChild(el("div","romaji","읽는 법을 골라 보세요"));
+    const box = el("div","choices");
+    word.choices.forEach(c=>{
+      const b = el("button","",c);
+      b.onclick = ()=>answer(b, c, box);
+      box.appendChild(b);
+    });
+    s.appendChild(box);
+    updateScore();
+  }
+  function answer(btn, c, box){
+    if(answered) return; answered = true; total++;
+    const ok = c === word.reading;
+    if(ok){ score++; streak++; btn.classList.add("ok"); }
+    else{
+      streak = 0; btn.classList.add("bad");
+      [...box.children].forEach(x=>{ if(x.textContent===word.reading) x.classList.add("ok"); });
+      addSaved(word);   // 틀린 단어는 복습 목록에 자동 저장
+    }
+    const s = $("stage");
+    s.appendChild(el("div","meaning", word.meaning));
+    if(word.hanja) s.appendChild(el("div","note","한국 한자음: "+word.hanja));
+    if(word.tip) s.appendChild(el("div","note","💡 "+word.tip));
+    if(!ok) s.appendChild(el("div","note","틀린 단어는 '복습'에 저장했어요."));
+    const row = el("div","row");
+    const n = el("button","main dark","다음 문제"); n.onclick = loadQuiz;
+    row.appendChild(n); s.appendChild(row);
+    updateScore();
+  }
+  function updateScore(){
+    $("score").textContent = total ? "정답 "+score+" / "+total+" · 연속 "+streak+"회" : "";
+  }
+
+  // ── 복습 모드 ──
+  function renderReview(){
+    const s = $("stage"); s.textContent = "";
+    const list = loadSaved();
+    if(!list.length){ s.appendChild(el("div","empty","저장된 단어가 없어요.\n카드나 퀴즈에서 모르는 단어를 저장해 보세요.")); return; }
+    const box = el("div","list");
+    list.forEach(w=>{
+      const it = el("div","item");
+      it.appendChild(el("div","k",w.kanji));
+      const t = el("div","t"); const b = el("b","",w.reading);
+      t.append(b, document.createTextNode("  "+w.meaning));
+      it.appendChild(t);
+      const d = el("button","","삭제"); d.onclick = ()=>removeSaved(w.kanji);
+      it.appendChild(d); box.appendChild(it);
+    });
+    s.appendChild(box);
+  }
+
+  $("t-card").onclick = ()=>setMode("card");
+  $("t-quiz").onclick = ()=>setMode("quiz");
+  $("t-review").onclick = ()=>setMode("review");
+  $("level").onchange = ()=>setMode(mode);
+  $("sino").onchange = ()=>setMode(mode);
+  refreshCount();
+  setMode("card");
 </script>
 </body>
 </html>
